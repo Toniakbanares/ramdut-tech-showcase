@@ -23,7 +23,7 @@ export const MODE_META: Record<LabMode, { label: string; icon: string; placehold
   'pro-fal': { label: 'Pro (fal.ai)', icon: '👑', placeholder: 'Imagem em alta qualidade Flux/SDXL...' },
   chat: { label: 'Chat / Texto', icon: '💬', placeholder: 'Pergunte ou peça um texto criativo...' },
   meme: { label: 'Meme', icon: '😂', placeholder: 'Tema do meme (ex: programador no Monday)...' },
-  pollinations: { label: 'Pollinations (grátis)', icon: '🌻', placeholder: 'Imagem gratuita ilimitada via Pollinations.ai...' },
+  pollinations: { label: 'Imagem', icon: '🎨', placeholder: 'Descreva a imagem que quer gerar...' },
   music: { label: 'Compositor de Músicas', icon: '🎵', placeholder: 'Tema, estilo, mood da música (ex: pop romântico sobre saudade)...' },
   story: { label: 'Roteiro de Vídeo', icon: '🎬', placeholder: 'Ideia do vídeo (ex: curta de 60s sobre um robô que descobre o pôr do sol)...' },
 };
