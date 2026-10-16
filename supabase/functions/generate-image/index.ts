@@ -129,6 +129,45 @@ async function generateWithGeminiRotating(prompt: string, keys: string[], model?
   );
 }
 
+
+const OPENAI_IMAGE_MODEL = "openai/gpt-image-2.5-sunburst";
+const IMAGE_SIZES: Record<string, string> = {
+  "1:1": "1024x1024", "16:9": "1536x864", "9:16": "864x1536", "4:3": "1536x1152",
+  "3:2": "1536x1024", "21:9": "2016x864", "3:4": "1152x1536", "2:3": "1024x1536",
+};
+const QUALITY_MAP: Record<string, string> = { fast: "medium", standard: "high", hd: "xhigh", ultra: "max" };
+
+async function readImageStream(res: Response) {
+  const reader = res.body?.getReader();
+  if (!reader) return { events: 0 };
+  const decoder = new TextDecoder();
+  let buffer = "", events = 0, image: string | undefined, error: string | undefined;
+  const handle = (block: string) => {
+    let event = "";
+    const data = block.split(/\r?\n/).filter((line) => {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      return line.startsWith("data:");
+    }).map((line) => line.slice(5).trimStart()).join("\n");
+    if (!data || data === "[DONE]") return;
+    events++;
+    try {
+      const payload = JSON.parse(data);
+      if (event === "error" || payload.type === "error") error = payload.error?.message || payload.message || "Falha na geração";
+      if (event === "image_generation.completed" || payload.type === "image_generation.completed") image = payload.b64_json;
+    } catch { /* SSE heartbeat or non-JSON comment */ }
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split(/\r?\n\r?\n/);
+    buffer = blocks.pop() || "";
+    blocks.forEach(handle);
+  }
+  if (buffer.trim()) handle(buffer);
+  return { events, image, error };
+}
+
 serve(async (req) => {
 
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -159,7 +198,49 @@ serve(async (req) => {
     };
     const fullPrompt = `${prompt}${sizeInstruction}${mixInstruction} ${qualityBoost[q]}, no watermark, no text overlay, no logo, no border, no signature.`;
 
-    // 1) Tenta Lovable AI Gateway primeiro
+    // Geração sem referência: modelo de imagem de maior qualidade disponível
+    if (LOVABLE_API_KEY && !refImages.length) {
+      const body = {
+        model: OPENAI_IMAGE_MODEL,
+        prompt: fullPrompt,
+        size: IMAGE_SIZES[aspect_ratio] || "1024x1024",
+        quality: QUALITY_MAP[q],
+        output_format: "png",
+      };
+      const request = (stream: boolean) => fetch("https://ai.gateway.lovable.dev/v1/images/generations", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify(stream ? { ...body, stream: true, partial_images: 1 } : body),
+      });
+      let response = await request(true);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        return new Response(JSON.stringify({ error: payload?.error?.message || payload?.message || `Falha no provedor (${response.status})` }), {
+          status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      let streamed = await readImageStream(response).catch(() => ({ events: 0 } as any));
+      if (streamed.events === 0) {
+        response = await request(false);
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          return new Response(JSON.stringify({ error: payload?.error?.message || `Falha no provedor (${response.status})` }), {
+            status: response.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        streamed = { events: 1, image: payload?.data?.[0]?.b64_json };
+      }
+      if (streamed.error || !streamed.image) {
+        return new Response(JSON.stringify({ error: streamed.error || "O provedor não concluiu a imagem." }), {
+          status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ imageUrl: `data:image/png;base64,${streamed.image}`, provider: OPENAI_IMAGE_MODEL, size: body.size, quality: body.quality }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Referências: mantém o fluxo multimodal existente
     if (LOVABLE_API_KEY) {
       try {
         const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
@@ -189,7 +270,7 @@ serve(async (req) => {
           const textContent = data.choices?.[0]?.message?.content || "";
           if (imageUrl) {
             return new Response(
-              JSON.stringify({ imageUrl, text: textContent, provider: "lovable-ai" }),
+              JSON.stringify({ imageUrl, text: textContent, provider: aiModel }),
               { headers: { ...corsHeaders, "Content-Type": "application/json" } }
             );
           }

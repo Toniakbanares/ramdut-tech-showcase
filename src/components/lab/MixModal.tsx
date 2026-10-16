@@ -75,11 +75,9 @@ export const MixModal = ({ open, onOpenChange, onGenerate }: Props) => {
         key === 'objeto' ? `${txt}, isolated subject, clean background, product shot reference, high detail`
         : key === 'local' ? `${txt}, empty scene background reference, wide shot, no people, cinematic`
         : `style reference: ${txt}, abstract texture sample, no subject, high detail`;
-      // Referências usam Pollinations (grátis, ilimitado, rápido)
       const data = await invokeAi<any>('generate-image', {
         prompt: promptByKey,
-        provider: 'pollinations',
-        quality: 'fast',
+        quality: 'standard',
       });
       if (!data?.imageUrl) throw new Error('Sem imagem');
       update(key, { image: data.imageUrl });

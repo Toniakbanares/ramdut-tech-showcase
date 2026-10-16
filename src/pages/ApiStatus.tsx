@@ -49,16 +49,6 @@ const APIS: ApiCard[] = [
     icon: Sparkles,
   },
   {
-    name: 'Pollinations.ai',
-    desc: 'Geração de imagem aberta sem chave (fallback automático)',
-    url: 'https://pollinations.ai/',
-    category: 'image',
-    free: 'Aberto, rate limit suave',
-    features: ['Sem chave', 'Múltiplas proporções', 'Fallback'],
-    status: 'operational',
-    icon: ImageIcon,
-  },
-  {
     name: 'Lovable AI Gateway',
     desc: 'Roteador unificado para Gemini e GPT (texto + imagem)',
     url: 'https://docs.lovable.dev/',
