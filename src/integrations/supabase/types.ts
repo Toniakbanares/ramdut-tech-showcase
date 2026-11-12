@@ -148,6 +148,72 @@ export type Database = {
         }
         Relationships: []
       }
+      studio_generations: {
+        Row: {
+          asset_path: string | null
+          completed_at: string | null
+          created_at: string
+          duration: number | null
+          error_code: string | null
+          error_message: string | null
+          generation_type: string
+          id: string
+          model: string
+          output_text: string | null
+          prompt: string
+          provider: string
+          provider_job_id: string | null
+          request_id: string
+          resolution: string | null
+          status: string
+          thumbnail_url: string | null
+          usage: Json | null
+          user_id: string
+        }
+        Insert: {
+          asset_path?: string | null
+          completed_at?: string | null
+          created_at?: string
+          duration?: number | null
+          error_code?: string | null
+          error_message?: string | null
+          generation_type: string
+          id?: string
+          model: string
+          output_text?: string | null
+          prompt: string
+          provider: string
+          provider_job_id?: string | null
+          request_id: string
+          resolution?: string | null
+          status?: string
+          thumbnail_url?: string | null
+          usage?: Json | null
+          user_id: string
+        }
+        Update: {
+          asset_path?: string | null
+          completed_at?: string | null
+          created_at?: string
+          duration?: number | null
+          error_code?: string | null
+          error_message?: string | null
+          generation_type?: string
+          id?: string
+          model?: string
+          output_text?: string | null
+          prompt?: string
+          provider?: string
+          provider_job_id?: string | null
+          request_id?: string
+          resolution?: string | null
+          status?: string
+          thumbnail_url?: string | null
+          usage?: Json | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -180,6 +246,17 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_studio_generation: {
+        Args: {
+          p_model: string
+          p_prompt: string
+          p_provider: string
+          p_request_id: string
+          p_type: string
+          p_user_id: string
+        }
+        Returns: string
       }
     }
     Enums: {
