@@ -66,10 +66,10 @@ export function PrivateCreator({ type }: { type: 'text' | 'audio' | 'music' }) {
     const url = URL.createObjectURL(new Blob([value], { type: 'text/plain;charset=utf-8' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'ramdut-texto.txt'; anchor.click(); URL.revokeObjectURL(url);
   };
-  return <section className="py-6 space-y-5 text-foreground">
+  return <section className="py-6 space-y-5 text-neutral-100">
     <div className="flex items-center gap-3"><RamuMascot size={40} ring={false} /><h2 className="text-lg font-semibold">{type === 'text' ? 'Converse e crie' : type === 'audio' ? 'Voz e áudio' : 'Música'}</h2></div>
     {!signedIn ? <div className="space-y-3"><p className="text-sm text-muted-foreground">Entre para acessar criações privadas.</p><Button onClick={() => lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin + '/studio' })}>Entrar com Google</Button><Button variant="outline" className="ml-2" onClick={() => lovable.auth.signInWithOAuth('lovable', { redirect_uri: window.location.origin + '/studio' })}>Entrar com Lovable</Button></div> : type === 'text' ? <>
-      <textarea aria-label="Texto para criar" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={12000} rows={4} className="w-full p-3 bg-card border border-border rounded-lg text-base" placeholder="Escreva sua ideia…" />
+      <textarea aria-label="Texto para criar" value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={12000} rows={4} className="w-full p-3 bg-black/30 border border-white/10 rounded-lg text-base text-neutral-100 placeholder:text-neutral-500" placeholder="Escreva sua ideia…" />
       <Button onClick={create} disabled={busy || !prompt.trim()}>{busy ? <Loader2 className="animate-spin" /> : <Send />} {busy ? 'Criando…' : 'Criar texto'}</Button>
       {text && <div className="space-y-3"><p className="whitespace-pre-wrap leading-relaxed">{text}</p><Button variant="outline" onClick={() => download(text)}><Download /> Baixar texto</Button></div>}
     </> : <p role="status" className="text-sm text-muted-foreground">{type === 'audio' ? 'Indisponível: a integração de voz atual da OpenAI exige um novo fluxo Realtime. A API Speech está depreciada.' : 'Indisponível: nenhum provedor de geração musical foi ativado. O compositor de letras continua disponível no Lab.'}</p>}

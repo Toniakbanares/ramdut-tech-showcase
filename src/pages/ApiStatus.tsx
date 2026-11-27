@@ -28,6 +28,8 @@ interface ApiCard {
 }
 
 const APIS: ApiCard[] = [
+  { name: 'OpenAI', desc: 'Texto e imagens via chave segura do servidor', url: 'https://developers.openai.com/api/docs', category: 'text', free: 'Cobrança pela conta OpenAI', features: ['gpt-6-astra', 'gpt-image-2.5-sunburst', 'Teste real'], status: 'unknown', icon: Sparkles },
+  { name: 'APIQIK', desc: 'Não ativado até verificar o contrato de geração', url: 'https://www.apiqik.com', category: 'tools', free: 'Requer APIQIK_API_KEY', features: ['Sem música listada'], status: 'unknown', icon: Shield },
   {
     name: 'fal.ai',
     desc: 'Flux, SDXL e Recraft (vetor SVG) com latência ultra-baixa',
@@ -35,7 +37,7 @@ const APIS: ApiCard[] = [
     category: 'image',
     free: 'Pay-as-you-go com créditos iniciais',
     features: ['Flux Schnell', 'Flux Pro', 'SDXL Fast', 'Recraft SVG', 'Stable Diffusion 3'],
-    status: 'operational',
+    status: 'unknown',
     icon: Crown,
   },
   {
@@ -45,7 +47,7 @@ const APIS: ApiCard[] = [
     category: 'image',
     free: '50 imagens/dia por chave (rotação ativa)',
     features: ['Nano Banana', 'Nano Banana 2', 'Gemini 3 Pro Image', 'Visão', 'Chat'],
-    status: 'operational',
+    status: 'unknown',
     icon: Sparkles,
   },
   {
@@ -55,7 +57,7 @@ const APIS: ApiCard[] = [
     category: 'text',
     free: 'Cota integrada ao plano',
     features: ['Gemini 2.5/3', 'GPT-5', 'Streaming', 'Image gen'],
-    status: 'operational',
+    status: 'unknown',
     icon: Activity,
   },
   {
@@ -65,7 +67,7 @@ const APIS: ApiCard[] = [
     category: 'text',
     free: 'Cota generosa por usuário',
     features: ['Grok 4.20', 'Grok 4.1 Fast', 'Grok 3', 'TTS', 'Vision'],
-    status: 'operational',
+    status: 'unknown',
     icon: MessageSquare,
   },
   {
@@ -75,7 +77,7 @@ const APIS: ApiCard[] = [
     category: 'audio',
     free: 'Aberto, sem chave',
     features: ['Texto → áudio', 'Múltiplas vozes', 'Reprodução in-browser'],
-    status: 'operational',
+    status: 'unknown',
     icon: Volume2,
   },
   {
@@ -85,7 +87,7 @@ const APIS: ApiCard[] = [
     category: 'tools',
     free: 'Incluído no Lovable Cloud',
     features: ['ai-chat', 'generate-image', 'generate-fal', 'CORS', 'Logs'],
-    status: 'operational',
+    status: 'unknown',
     icon: Shield,
   },
   {
@@ -95,7 +97,7 @@ const APIS: ApiCard[] = [
     category: 'image',
     free: 'Via créditos fal.ai',
     features: ['SVG vetorial', 'Logos', 'Ícones', 'Ilustrações'],
-    status: 'operational',
+    status: 'unknown',
     icon: FileCode,
   },
   {
@@ -105,7 +107,7 @@ const APIS: ApiCard[] = [
     category: 'tools',
     free: 'Consome créditos de IA do workspace',
     features: ['Veo 3.1 Lite', 'Veo 3.1 Fast', 'Veo 3.1', '720p/1080p', 'Áudio'],
-    status: 'operational',
+    status: 'unknown',
     icon: Activity,
   },
   {
@@ -177,13 +179,15 @@ const ApiStatusPage = () => {
     let alive = true;
     (async () => {
       try {
+        const openai = await supabase.functions.invoke('studio-ai', { body: { action: 'test' } });
+        if (alive && openai.data?.status) setLive((s) => ({ ...s, OpenAI: { status: openai.data.status === 'Conectado' ? 'operational' : 'down', note: openai.data.status } }));
         const { data, error } = await supabase.functions.invoke('agnes-ai', { body: { action: 'status' } });
         if (!alive) return;
         if (error) throw error;
         setLive((s) => ({
           ...s,
           'Agnes AI': data?.ok
-            ? { status: 'operational', note: `${data.models?.length ?? 0} modelos` }
+            ? { status: 'unknown', note: `${data.models?.length ?? 0} modelos` }
             : { status: 'down', note: data?.error },
         }));
       } catch (e) {
@@ -232,7 +236,7 @@ const ApiStatusPage = () => {
                   <h1 className="text-lg md:text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent leading-tight">
                     Status das APIs
                   </h1>
-                  <p className="text-[10px] text-muted-foreground -mt-0.5">Relatório em tempo real · atualiza a cada 5s</p>
+                  <p className="text-[10px] text-muted-foreground -mt-0.5">Conectado somente após teste real</p>
                 </div>
               </div>
             </div>

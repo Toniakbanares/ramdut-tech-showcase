@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 
 import { MobileBottomNav } from '@/components/MobileBottomNav';
+import { PrivateCreator } from '@/components/studio/PrivateCreator';
 import { useToast } from '@/hooks/use-toast';
 import { invokeAi, humanizeAiError } from '@/lib/ai-invoke';
 import { downloadDataUrl } from '@/lib/lab-helpers';
@@ -152,7 +153,7 @@ const Studio = () => {
   const videoFileRef = useRef<HTMLInputElement | null>(null);
 
 
-  const [tab, setTab] = useState<'create' | 'meme' | 'video'>('create');
+  const [tab, setTab] = useState<'create' | 'meme' | 'video' | 'text' | 'audio' | 'music'>('create');
   const [prompt, setPrompt] = useState('');
   const [preset, setPreset] = useState<string | null>('cinematic');
   const [engine, setEngine] = useState<'auto' | 'pro-fal'>('auto');
@@ -546,7 +547,8 @@ const Studio = () => {
 
       <main className="px-3 pb-40 lg:pb-10 max-w-5xl mx-auto">
         {/* Abas */}
-        <div className="pt-3 grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white/5 border border-white/10">
+        <div className="pt-3 flex gap-1.5 overflow-x-auto p-1 rounded-2xl bg-white/5 border border-white/10 [&>button]:min-w-[92px] [&>button]:flex-1">
+          {([["text","Texto"],["audio","Áudio"],["music","Música"]] as const).map(([id,label]) => <button key={id} onClick={() => setTab(id)} className={`h-11 rounded-xl text-xs sm:text-sm font-semibold ${tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{label}</button>)}
           <button
             onClick={() => setTab('create')}
             className={`h-11 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors ${
@@ -573,6 +575,8 @@ const Studio = () => {
           </button>
         </div>
 
+
+        {(tab === 'text' || tab === 'audio' || tab === 'music') && <PrivateCreator type={tab} />}
 
         {/* Presets */}
         {tab === 'create' && (
@@ -641,7 +645,7 @@ const Studio = () => {
         )}
 
         {/* Composer */}
-        {tab !== 'video' && (
+        {(tab === 'create' || tab === 'meme') && (
         <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 space-y-3">
           {tab === 'create' ? (
 
@@ -1098,7 +1102,7 @@ const Studio = () => {
 
 
         {/* Galeria */}
-        {tab !== 'video' && (
+        {(tab === 'create' || tab === 'meme') && (
         <section className="mt-5">
 
           {shots.length > 0 && (
@@ -1242,11 +1246,11 @@ const Studio = () => {
 
       {/* Ação principal fixa no mobile — nunca sai da tela */}
       <div
-        className="lg:hidden fixed inset-x-0 z-50 px-3 py-2 ramu-glass border-t border-border"
+        className={`lg:hidden fixed inset-x-0 z-50 px-3 py-2 ramu-glass border-t border-border ${tab === "text" || tab === "audio" || tab === "music" ? "hidden" : ""}`}
         style={{ bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))' }}
       >
         <button
-          onClick={tab === 'video' ? generateVideo : tab === 'meme' ? generateMeme : generate}
+          onClick={tab === 'video' ? generateVideo : tab === 'meme' ? generateMeme : tab === 'create' ? generate : undefined}
           disabled={tab === 'video' ? videoBusy || videoCreditsBlocked : busy}
           className="w-full h-14 rounded-2xl bg-gradient-to-r from-[#8B5CF6] to-[#06B6D4] font-bold flex items-center justify-center gap-2 shadow-lg shadow-black/40 disabled:opacity-60 active:scale-[0.99] transition-transform"
         >
