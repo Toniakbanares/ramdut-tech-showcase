@@ -6,3 +6,5 @@
 - [ ] Testar geração real com OpenAI — aguardando chave OPENAI_API_KEY válida
 - [ ] APIQIK — aguardando chave e contrato de geração verificado
 - [ ] Música real — aguardando provedor musical documentado
+
+- [ ] Definir chave: usuário cria nova OPENAI_API_KEY ou troca para os modelos OpenAI já integrados (sem chave)
