@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@4';
-import { createOpenAIProvider, consumeEvents, ProviderError, safeProviderError, imageSizes } from './provider.ts';
+import { createGatewayProvider, consumeEvents, ProviderError, safeProviderError, imageSizes } from './provider.ts';
 
 const schema = z.object({
   action: z.enum(['create', 'history', 'config', 'test']).default('create'),
@@ -31,8 +31,8 @@ Deno.serve(async (req) => {
     const parsed = schema.safeParse(await req.json());
     if (!parsed.success) return json({ error: 'Parâmetros inválidos. Confira o texto, a proporção e os arquivos.' }, 400);
     const input = parsed.data;
-    const key = Deno.env.get('OPENAI_API_KEY');
-    const provider = key ? createOpenAIProvider(key) : null;
+    const key = Deno.env.get('LOVABLE_API_KEY');
+    const provider = key ? createGatewayProvider() : null;
     const sign = async (row: any) => {
       const asset = row.asset_path ? await admin.storage.from('studio-assets').createSignedUrl(row.asset_path, 3600) : null;
       return { ...row, asset_url: asset?.data?.signedUrl || null };
@@ -46,19 +46,19 @@ Deno.serve(async (req) => {
       const { data: allowed } = await db.rpc('has_role', { _user_id: user.id, _role: 'admin' });
       if (!allowed) return json({ error: 'Acesso restrito ao administrador.' }, 403);
       if (input.action === 'test') {
-        if (!provider) return json({ status: 'Não configurado', error: 'Configure OPENAI_API_KEY nos Secrets.' });
+        if (!provider) return json({ status: 'Não configurado', error: 'Modelos integrados indisponíveis no momento.' });
         const status = await provider.connection();
         return json({ status: status === 200 ? 'Conectado' : status === 401 ? 'Falha de autenticação' : 'Indisponível', checked_at: new Date().toISOString() });
       }
       return json({
         providers: [
-          { name: 'OpenAI', status: key ? 'Configurado' : 'Não configurado', models: provider?.models, secret: 'OPENAI_API_KEY' },
+          { name: 'OpenAI (modelos integrados)', status: key ? 'Configurado' : 'Não configurado', models: provider?.models, billing: 'Créditos do workspace' },
           { name: 'APIQIK', status: 'Indisponível', reason: 'Adapter não ativado: contrato de geração ainda não verificado.', secret: 'APIQIK_API_KEY' },
         ],
         unavailable: { video: 'A API Sora foi encerrada. Use a geração de vídeo existente do Studio.', audio: 'Novas integrações precisam usar o fluxo Realtime; Speech API está depreciada.', music: 'Nenhum provedor musical documentado foi ativado.' },
       });
     }
-    if (!provider) return json({ error: 'Configure OPENAI_API_KEY nos Secrets.', code: 'missing_key' }, 503);
+    if (!provider) return json({ error: 'Modelos integrados indisponíveis no momento.', code: 'missing_key' }, 503);
     if (!input.prompt || !input.request_id || !input.type) return json({ error: 'Texto e identificação da solicitação são obrigatórios.' }, 400);
     if (input.type !== 'text' && input.type !== 'image') return json({ error: 'Este tipo não está disponível no provedor configurado.', code: 'unsupported_capability' }, 422);
     const model = provider.models[input.type];

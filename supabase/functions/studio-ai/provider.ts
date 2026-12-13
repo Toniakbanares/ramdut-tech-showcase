@@ -1,3 +1,5 @@
+import { streamResponse, generateImageStream, editImageStream, listModels, GatewayError } from 'npm:@lovable.dev/ai-gateway@0.2.1';
+import type {} from '../_shared/ai-gateway/models.d.ts';
 export type CreationType = 'text' | 'image' | 'audio' | 'music' | 'video';
 
 export class ProviderError extends Error {
@@ -17,32 +19,49 @@ export interface AIProvider {
   connection(): Promise<number>;
 }
 
-export function createOpenAIProvider(key: string): AIProvider {
-  const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-  const models = {
-    text: Deno.env.get('OPENAI_MODEL') || 'gpt-6-astra',
-    image: Deno.env.get('OPENAI_IMAGE_MODEL') || 'gpt-image-2.5-sunburst',
-  };
+function gatewayError(error: unknown): ProviderError {
+  if (error instanceof ProviderError) return error;
+  if (error instanceof GatewayError) {
+    const status = error.httpStatus || 502;
+    const messages: Record<string, string> = {
+      PaymentRequiredError: 'Créditos de IA esgotados. Adicione créditos ao workspace para continuar.',
+      RateLimitError: 'Muitas solicitações no momento. Aguarde um pouco e tente novamente.',
+      PermissionDeniedError: 'Este modelo não está liberado para o workspace.',
+      RequestRejectedError: 'O pedido foi recusado. Revise o texto ou a imagem enviada.',
+      AuthenticationError: 'A conexão com os modelos integrados não está configurada.',
+      ConfigurationError: 'A conexão com os modelos integrados não está configurada.',
+    };
+    console.error('gateway error', error.name, error.code, status, error.ids);
+    return new ProviderError(messages[error.name] || 'O provedor não concluiu a solicitação.', status, String(error.code || 'provider_error'));
+  }
+  return new ProviderError('Falha de conexão com o provedor.', 502);
+}
+
+export function createGatewayProvider(): AIProvider {
+  const models = { text: 'openai/gpt-6-astra', image: 'openai/gpt-image-2.5-sunburst' } as const;
   return {
-    name: 'OpenAI', models,
-    connection: async () => (await fetch('https://api.openai.com/v1/models', { headers })).status,
-    text: (prompt, history) => fetch('https://api.openai.com/v1/responses', {
-      method: 'POST', headers,
-      body: JSON.stringify({ model: models.text, input: [...history, { role: 'user', content: prompt }], store: false, stream: true, reasoning: { effort: 'low' } }),
-    }),
+    name: 'OpenAI (integrado)', models,
+    connection: async () => { try { await listModels(); return 200; } catch (e) { return e instanceof GatewayError ? (e.httpStatus || 502) : 502; } },
+    text: async (prompt, history) => {
+      try {
+        const input = [...history, { role: 'user', content: prompt }].map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }));
+        return (await streamResponse({ model: 'openai/gpt-6-astra', input, store: false, reasoning: { effort: 'low' } })).toResponse();
+      } catch (e) { throw gatewayError(e); }
+    },
     image: async (prompt, aspect, quality, references) => {
-      const options = { model: models.image, prompt, size: imageSizes[aspect] || imageSizes['1:1'], quality, output_format: 'png', stream: true, partial_images: 1 };
-      if (!references.length) return fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers, body: JSON.stringify(options) });
-      const form = new FormData();
-      Object.entries(options).forEach(([name, value]) => form.append(name, String(value)));
-      references.forEach((dataUrl, index) => {
-        const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-        if (!match) throw new ProviderError('Referência inválida. Envie PNG, JPEG ou WebP.', 400, 'invalid_upload');
-        const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
-        if (bytes.length > 4 * 1024 * 1024) throw new ProviderError('A referência deve ter até 4 MB.', 400, 'invalid_upload');
-        form.append('image[]', new Blob([bytes], { type: match[1] }), `reference-${index}.${match[1].split('/')[1]}`);
-      });
-      return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form });
+      const size = imageSizes[aspect] || imageSizes['1:1'];
+      const q = (quality === 'xhigh' || quality === 'max' ? 'high' : quality) as 'medium' | 'high';
+      try {
+        if (!references.length) return (await generateImageStream({ model: 'openai/gpt-image-2.5-sunburst', prompt, size, quality: q, output_format: 'png', partial_images: 1 })).toResponse();
+        const images = references.map((dataUrl) => {
+          const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+          if (!match) throw new ProviderError('Referência inválida. Envie PNG, JPEG ou WebP.', 400, 'invalid_upload');
+          const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+          if (bytes.length > 4 * 1024 * 1024) throw new ProviderError('A referência deve ter até 4 MB.', 400, 'invalid_upload');
+          return new Blob([bytes], { type: match[1] });
+        });
+        return (await editImageStream({ model: 'openai/gpt-image-2.5-sunburst', prompt, image: images, size, quality: q, output_format: 'png', partial_images: 1 })).toResponse();
+      } catch (e) { throw gatewayError(e); }
     },
   };
 }
@@ -51,8 +70,8 @@ export async function safeProviderError(response: Response): Promise<ProviderErr
   const payload = await response.json().catch(() => ({}));
   const code = payload.error?.code || 'provider_error';
   const descriptions: Record<number, string> = {
-    401: 'OPENAI_API_KEY inválida. O administrador precisa substituir a chave nos Secrets.',
-    402: 'Saldo insuficiente no provedor. Adicione créditos à conta do provedor.',
+    401: 'A conexão com os modelos integrados foi recusada.',
+    402: 'Créditos de IA esgotados. Adicione créditos ao workspace para continuar.',
     403: 'O provedor não autorizou esta solicitação.',
     404: 'Modelo ou recurso indisponível no provedor.',
     429: 'Limite ou saldo do provedor atingido. Verifique a conta antes de tentar novamente.',
